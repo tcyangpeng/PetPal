@@ -1,6 +1,7 @@
 package com.tcyangpeng.petpal.game
 
 import android.content.Context
+import androidx.core.content.edit
 import org.json.JSONObject
 
 /** 使用 SharedPreferences + JSON 持久化宠物状态 */
@@ -15,11 +16,11 @@ class PetRepository(context: Context) {
     }
 
     fun save(state: PetState) {
-        prefs.edit().putString(KEY_PET, toJson(state).toString()).apply()
+        prefs.edit { putString(KEY_PET, toJson(state).toString()) }
     }
 
     fun clear() {
-        prefs.edit().remove(KEY_PET).apply()
+        prefs.edit { remove(KEY_PET) }
     }
 
     private fun toJson(s: PetState): JSONObject = JSONObject().apply {

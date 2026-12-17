@@ -4,6 +4,16 @@
 
 从一颗蛋开始，孵化、喂养、陪伴它一路成长为传说中的神兽；如果照顾不周，它会饿死并化作新的蛋重新开始——凤凰称之为**涅槃**，龙称之为**重生**。
 
+## 截图
+
+| 选蛋 | 小龙 | 食物篮 |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/01-onboarding.png" width="240"> | <img src="docs/screenshots/02-dragon.png" width="240"> | <img src="docs/screenshots/03-food-sheet.png" width="240"> |
+
+| 凤凰 | 龙·重生 | 凤凰·涅槃 |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/05-phoenix.png" width="240"> | <img src="docs/screenshots/04-rebirth.png" width="240"> | <img src="docs/screenshots/06-nirvana.png" width="240"> |
+
 ## 玩法特色
 
 - **从蛋开始**：选择龙蛋或凤蛋，点击「暖蛋」或轻敲蛋壳加速孵化（也会随真实时间自然孵化），进度满 100% 破壳。

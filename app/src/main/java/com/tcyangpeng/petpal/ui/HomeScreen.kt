@@ -42,6 +42,8 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,6 +59,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -79,8 +82,8 @@ fun HomeScreen(vm: PetViewModel) {
     val palette = speciesPalette(current.species)
 
     val floats = remember { mutableStateListOf<FloatText>() }
-    var nextFloatId by remember { mutableStateOf(0L) }
-    var nextSlot by remember { mutableStateOf(0) }
+    var nextFloatId by remember { mutableLongStateOf(0L) }
+    var nextSlot by remember { mutableIntStateOf(0) }
     var hint by remember { mutableStateOf<String?>(null) }
     var showFoodSheet by remember { mutableStateOf(false) }
     var showHelp by remember { mutableStateOf(false) }
@@ -373,7 +376,7 @@ private fun FloatingLabel(
     }
     Box(
         modifier = modifier
-            .offset(x = xOffset, y = y)
+            .offset { IntOffset(xOffset.roundToPx(), y.roundToPx()) }
             .graphicsLayer { this.alpha = alpha }
             .clip(RoundedCornerShape(50))
             .background(f.color)

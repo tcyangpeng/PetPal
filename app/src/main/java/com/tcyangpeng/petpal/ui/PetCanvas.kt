@@ -477,18 +477,19 @@ private fun DrawScope.drawPhoenix(
 
 private fun DrawScope.drawPhoenixTail() {
     val feathers = listOf(
-        Path().apply { moveTo(150f, 212f); cubicTo(118f, 236f, 102f, 258f, 106f, 286f) },
-        Path().apply { moveTo(150f, 212f); cubicTo(150f, 242f, 146f, 268f, 152f, 294f) },
-        Path().apply { moveTo(150f, 212f); cubicTo(182f, 236f, 198f, 258f, 194f, 286f) },
+        Path().apply { moveTo(150f, 208f); cubicTo(114f, 222f, 86f, 248f, 88f, 280f) },
+        Path().apply { moveTo(150f, 208f); cubicTo(148f, 238f, 142f, 262f, 150f, 286f) },
+        Path().apply { moveTo(150f, 208f); cubicTo(186f, 222f, 214f, 248f, 212f, 280f) },
     )
     val mains = listOf(Color(0xFFFF8F3C), Color(0xFFFFA24D), Color(0xFFFF8F3C))
     for (i in feathers.indices) {
-        drawPath(feathers[i], Color(0xFFD9482E), style = Stroke(16f, cap = StrokeCap.Round))
-        drawPath(feathers[i], mains[i], style = Stroke(11f, cap = StrokeCap.Round))
+        drawPath(feathers[i], Color(0xFFD9482E), style = Stroke(15f, cap = StrokeCap.Round))
+        drawPath(feathers[i], mains[i], style = Stroke(10f, cap = StrokeCap.Round))
     }
-    drawCircle(Color(0xFFFFD35C), radius = 8f, center = Offset(106f, 286f))
-    drawCircle(Color(0xFFFFE08A), radius = 8f, center = Offset(152f, 294f))
-    drawCircle(Color(0xFFFFD35C), radius = 8f, center = Offset(194f, 286f))
+    // 羽尖的火焰
+    drawPath(flamePath(88f, 282f, 0.8f), Color(0xFFFFD35C))
+    drawPath(flamePath(150f, 288f, 0.9f), Color(0xFFFFE08A))
+    drawPath(flamePath(212f, 282f, 0.8f), Color(0xFFFFD35C))
 }
 
 private fun DrawScope.drawPhoenixWing(mirror: Boolean) {
@@ -516,18 +517,18 @@ private fun DrawScope.drawPhoenixWing(mirror: Boolean) {
 private fun DrawScope.drawPhoenixHead(eyeOpen: Float, sway: Float) {
     val crestSway = (sway - 0.5f) * 8f
     rotate(crestSway, pivot = Offset(150f, 76f)) {
-        val crests = listOf(
-            Path().apply { moveTo(150f, 74f); cubicTo(152f, 52f, 146f, 40f, 152f, 22f) },
-            Path().apply { moveTo(136f, 78f); cubicTo(122f, 60f, 118f, 48f, 124f, 30f) },
-            Path().apply { moveTo(164f, 78f); cubicTo(178f, 60f, 182f, 48f, 176f, 30f) },
-        )
-        for (p in crests) {
-            drawPath(p, Color(0xFFE04E2E), style = Stroke(11f, cap = StrokeCap.Round))
-            drawPath(p, Color(0xFFFFC24A), style = Stroke(6.5f, cap = StrokeCap.Round))
+        // 三簇火焰冠羽
+        rotate(-30f, pivot = Offset(134f, 74f)) {
+            drawPath(flamePath(134f, 46f, 1.15f), Color(0xFFE04E2E))
+            drawPath(flamePath(134f, 49f, 0.82f), Color(0xFFFFC24A))
         }
-        drawCircle(Color(0xFFFFE08A), radius = 6f, center = Offset(152f, 22f))
-        drawCircle(Color(0xFFFFE08A), radius = 5f, center = Offset(124f, 30f))
-        drawCircle(Color(0xFFFFE08A), radius = 5f, center = Offset(176f, 30f))
+        rotate(30f, pivot = Offset(166f, 74f)) {
+            drawPath(flamePath(166f, 46f, 1.15f), Color(0xFFE04E2E))
+            drawPath(flamePath(166f, 49f, 0.82f), Color(0xFFFFC24A))
+        }
+        drawPath(flamePath(150f, 42f, 1.5f), Color(0xFFE04E2E))
+        drawPath(flamePath(150f, 46f, 1.1f), Color(0xFFFFC24A))
+        drawPath(flamePath(150f, 49f, 0.62f), Color(0xFFFFE08A))
     }
 
     // 头
