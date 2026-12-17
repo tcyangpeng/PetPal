@@ -14,6 +14,10 @@
 |:---:|:---:|:---:|
 | <img src="docs/screenshots/05-phoenix.png" width="240"> | <img src="docs/screenshots/04-rebirth.png" width="240"> | <img src="docs/screenshots/06-nirvana.png" width="240"> |
 
+| 传说期 · 龙 | 传说期 · 凤凰 |
+|:---:|:---:|
+| <img src="docs/screenshots/07-legend-dragon.png" width="240"> | <img src="docs/screenshots/08-legend-phoenix.png" width="240"> |
+
 ## 玩法特色
 
 - **从蛋开始**：选择龙蛋或凤蛋，点击「暖蛋」或轻敲蛋壳加速孵化（也会随真实时间自然孵化），进度满 100% 破壳。
