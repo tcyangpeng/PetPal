@@ -103,6 +103,8 @@ object GameEngine {
             incubation = GameConfig.MAX_STAT,
             health = GameConfig.MAX_STAT,
             alive = true,
+            maxLevel = maxOf(state.maxLevel, 1),
+            maxStage = if (state.maxStage.ordinal < Stage.BABY.ordinal) Stage.BABY else state.maxStage,
         )
     }
 
@@ -270,6 +272,17 @@ object GameEngine {
             leveled = true
         }
         val newStage = GameConfig.stageForLevel(level)
-        return Triple(state.copy(exp = exp, level = level, stage = newStage), gained, leveled)
+        val bestStage = if (newStage.ordinal > state.maxStage.ordinal) newStage else state.maxStage
+        return Triple(
+            state.copy(
+                exp = exp,
+                level = level,
+                stage = newStage,
+                maxLevel = maxOf(state.maxLevel, level),
+                maxStage = bestStage,
+            ),
+            gained,
+            leveled,
+        )
     }
 }

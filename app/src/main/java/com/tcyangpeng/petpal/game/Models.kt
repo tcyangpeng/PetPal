@@ -58,6 +58,9 @@ data class PetState(
     val createdAt: Long = 0L,
     val totalFeeds: Int = 0,
     val totalDeaths: Int = 0,
+    // 成长档案：跨轮回保留
+    val maxLevel: Int = 1,
+    val maxStage: Stage = Stage.EGG,
 )
 
 /** 游戏数值配置 */

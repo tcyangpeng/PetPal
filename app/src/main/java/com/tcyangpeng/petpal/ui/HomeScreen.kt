@@ -56,6 +56,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -71,8 +73,18 @@ import com.tcyangpeng.petpal.game.PetState
 import com.tcyangpeng.petpal.game.Species
 import com.tcyangpeng.petpal.game.Stage
 import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
+import kotlin.random.Random
 
 data class FloatText(val id: Long, val text: String, val color: Color, val slot: Int)
+
+data class BurstParticle(
+    val id: Long,
+    val emoji: String,
+    val dx: Int,
+    val dy: Int,
+    val rot: Int,
+)
 
 @Composable
 fun HomeScreen(vm: PetViewModel) {
@@ -82,13 +94,19 @@ fun HomeScreen(vm: PetViewModel) {
     val palette = speciesPalette(current.species)
 
     val floats = remember { mutableStateListOf<FloatText>() }
+    val bursts = remember { mutableStateListOf<BurstParticle>() }
     var nextFloatId by remember { mutableLongStateOf(0L) }
+    var nextBurstId by remember { mutableLongStateOf(0L) }
     var nextSlot by remember { mutableIntStateOf(0) }
     var hint by remember { mutableStateOf<String?>(null) }
     var showFoodSheet by remember { mutableStateOf(false) }
     var showHelp by remember { mutableStateOf(false) }
     var showHatch by remember { mutableStateOf(false) }
+    var showArchive by remember { mutableStateOf(false) }
     var showResetConfirm by remember { mutableStateOf(false) }
+    val reaction by vm.reaction.collectAsStateWithLifecycle()
+    val haptics = LocalHapticFeedback.current
+    fun haptic() = haptics.performHapticFeedback(HapticFeedbackType.LongPress)
 
     LaunchedEffect(vm) {
         vm.events.collect { ev ->
@@ -99,6 +117,19 @@ fun HomeScreen(vm: PetViewModel) {
                     val slot = nextSlot
                     nextSlot += 1
                     floats.add(FloatText(id, ev.text, palette.accent, slot % 3))
+                }
+                EventKind.BURST -> {
+                    val id = nextBurstId
+                    nextBurstId += 1
+                    bursts.add(
+                        BurstParticle(
+                            id = id,
+                            emoji = ev.text,
+                            dx = Random.nextInt(-105, 106),
+                            dy = Random.nextInt(90, 181),
+                            rot = Random.nextInt(-30, 31),
+                        )
+                    )
                 }
                 EventKind.HATCH -> showHatch = true
                 EventKind.WARN -> hint = ev.text
@@ -135,14 +166,20 @@ fun HomeScreen(vm: PetViewModel) {
                 .padding(horizontal = 16.dp)
         ) {
             Spacer(Modifier.height(8.dp))
-            TopBar(current, palette, onHelp = { showHelp = true })
+            TopBar(current, palette, onArchive = { showArchive = true }, onHelp = { showHelp = true })
             Spacer(Modifier.height(10.dp))
             PetCard(
                 state = current,
                 palette = palette,
                 floats = floats,
+                bursts = bursts,
+                reaction = reaction,
                 onFloatDone = { id -> floats.removeAll { it.id == id } },
-                onTap = { if (current.stage == Stage.EGG) vm.warmEgg() else vm.petPet() },
+                onBurstDone = { id -> bursts.removeAll { it.id == id } },
+                onTap = {
+                    haptic()
+                    if (current.stage == Stage.EGG) vm.warmEgg() else vm.petPet()
+                },
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
@@ -155,17 +192,35 @@ fun HomeScreen(vm: PetViewModel) {
                     text = "🔥 暖蛋",
                     sub = "孵化进度 +${GameConfig.WARM_GAIN.toInt()}%",
                     palette = palette,
-                    onClick = { vm.warmEgg() },
+                    onClick = {
+                        haptic()
+                        vm.warmEgg()
+                    },
                 )
             } else {
                 ActionsArea(
                     palette = palette,
                     cooldowns = cooldowns,
-                    onFeed = { showFoodSheet = true },
-                    onPet = { vm.petPet() },
-                    onPlay = { vm.play() },
-                    onBath = { vm.bath() },
-                    onExplore = { vm.explore() },
+                    onFeed = {
+                        haptic()
+                        showFoodSheet = true
+                    },
+                    onPet = {
+                        haptic()
+                        vm.petPet()
+                    },
+                    onPlay = {
+                        haptic()
+                        vm.play()
+                    },
+                    onBath = {
+                        haptic()
+                        vm.bath()
+                    },
+                    onExplore = {
+                        haptic()
+                        vm.explore()
+                    },
                 )
             }
             Spacer(Modifier.height(12.dp))
@@ -187,18 +242,27 @@ fun HomeScreen(vm: PetViewModel) {
         }
 
         if (!current.alive) {
-            RebirthOverlay(current, palette, onRebirth = { vm.rebirth() })
+            RebirthOverlay(current, palette, onRebirth = {
+                haptic()
+                vm.rebirth()
+            })
         }
         if (showFoodSheet) {
             FoodSheet(
                 state = current,
                 palette = palette,
                 onDismiss = { showFoodSheet = false },
-                onFeed = { vm.feed(it) },
+                onFeed = {
+                    haptic()
+                    vm.feed(it)
+                },
             )
         }
         if (showHatch) {
             HatchDialog(current, palette, onDismiss = { showHatch = false })
+        }
+        if (showArchive) {
+            ArchiveDialog(current, palette, onDismiss = { showArchive = false })
         }
         if (showHelp) {
             HelpDialog(
@@ -227,7 +291,7 @@ fun HomeScreen(vm: PetViewModel) {
 // ---------------------------------------------------------------------------
 
 @Composable
-private fun TopBar(state: PetState, palette: SpeciesPalette, onHelp: () -> Unit) {
+private fun TopBar(state: PetState, palette: SpeciesPalette, onArchive: () -> Unit, onHelp: () -> Unit) {
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -255,6 +319,17 @@ private fun TopBar(state: PetState, palette: SpeciesPalette, onHelp: () -> Unit)
             Text("🪙", fontSize = 14.sp)
             Spacer(Modifier.width(4.dp))
             Text("${state.coins}", fontSize = 15.sp, fontWeight = FontWeight.Black, color = Color(0xFF2D2A32))
+        }
+        Spacer(Modifier.width(8.dp))
+        Box(
+            modifier = Modifier
+                .size(38.dp)
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = 0.92f))
+                .clickable(onClick = onArchive),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("📖", fontSize = 16.sp)
         }
         Spacer(Modifier.width(8.dp))
         Box(
@@ -291,7 +366,10 @@ private fun PetCard(
     state: PetState,
     palette: SpeciesPalette,
     floats: List<FloatText>,
+    bursts: List<BurstParticle>,
+    reaction: Int,
     onFloatDone: (Long) -> Unit,
+    onBurstDone: (Long) -> Unit,
     onTap: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -332,20 +410,32 @@ private fun PetCard(
                 .fillMaxHeight(0.82f)
                 .padding(top = 14.dp),
             onTap = onTap,
+            reaction = reaction,
         )
 
         floats.forEach { f ->
             FloatingLabel(
                 f = f,
                 xOffset = when (f.slot) {
-                    0 -> (-58).dp
+                    0 -> (-92).dp
                     1 -> 0.dp
-                    else -> 58.dp
+                    else -> 92.dp
                 },
                 onDone = onFloatDone,
                 modifier = Modifier
                     .align(Alignment.Center)
                     .offset(y = 26.dp),
+            )
+        }
+
+        // 动作粒子特效（从宠物身上向外飞散，绘制在最上层）
+        bursts.forEach { p ->
+            BurstLabel(
+                p = p,
+                onDone = onBurstDone,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .offset(y = 10.dp),
             )
         }
     }
@@ -384,6 +474,39 @@ private fun FloatingLabel(
     ) {
         Text(f.text, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
     }
+}
+
+/** 动作粒子：从宠物中心向外飞散并淡出的 emoji */
+@Composable
+private fun BurstLabel(
+    p: BurstParticle,
+    onDone: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var started by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { started = true }
+    val t by animateFloatAsState(
+        targetValue = if (started) 1f else 0f,
+        animationSpec = tween(1100, easing = FastOutSlowInEasing),
+        label = "burstT",
+    )
+    LaunchedEffect(Unit) {
+        delay(1150)
+        onDone(p.id)
+    }
+    Text(
+        text = p.emoji,
+        fontSize = 24.sp,
+        modifier = modifier
+            .offset { IntOffset((p.dx * t).roundToInt(), (-p.dy * t).roundToInt()) }
+            .graphicsLayer {
+                alpha = if (t < 0.72f) 1f else ((1f - t) / 0.28f).coerceIn(0f, 1f)
+                val sc = 0.6f + 0.6f * t
+                scaleX = sc
+                scaleY = sc
+                rotationZ = p.rot * t
+            },
+    )
 }
 
 private fun statusText(state: PetState): String = when {
@@ -819,7 +942,7 @@ private fun RebirthOverlay(state: PetState, palette: SpeciesPalette, onRebirth: 
             Spacer(Modifier.height(20.dp))
             val nextRebirths = state.rebirths + 1
             val bonusNow = GameConfig.baseStats(nextRebirths).toInt()
-            val expPct = ((GameConfig.expMultiplier(nextRebirths) - 1f) * 100).toInt()
+            val expPct = ((GameConfig.expMultiplier(nextRebirths) - 1f) * 100).roundToInt()
             Column(
                 modifier = Modifier
                     .clip(RoundedCornerShape(16.dp))
@@ -930,6 +1053,128 @@ private fun HelpItem(emoji: String, title: String, body: String) {
             Text(title, fontSize = 13.sp, fontWeight = FontWeight.Black, color = Color(0xFF2D2A32))
             Text(body, fontSize = 12.sp, color = Color(0xFF6B6475), lineHeight = 18.sp)
         }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 成长档案 & 形态图鉴
+// ---------------------------------------------------------------------------
+
+@Composable
+private fun ArchiveDialog(state: PetState, palette: SpeciesPalette, onDismiss: () -> Unit) {
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(28.dp))
+                .background(Color.White)
+                .padding(22.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("成长档案", fontSize = 20.sp, fontWeight = FontWeight.Black, color = Color(0xFF2D2A32))
+                Spacer(Modifier.weight(1f))
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(palette.primary)
+                        .padding(horizontal = 10.dp, vertical = 3.dp)
+                ) {
+                    Text(state.species.label, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Column(
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(Color(0xFFF8F5FB))
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    ArchiveRow("名字", state.name)
+                    ArchiveRow("当前形态", "${state.stage.label} · Lv.${state.level}")
+                    ArchiveRow("相伴时间", ageText(state.createdAt))
+                    ArchiveRow("最高等级", "Lv.${state.maxLevel}")
+                    ArchiveRow("累计喂食", "${state.totalFeeds} 次")
+                    ArchiveRow("轮回次数", "${state.rebirths} 次")
+                }
+
+                Text("轮回天赋", fontSize = 13.sp, fontWeight = FontWeight.Black, color = Color(0xFF2D2A32))
+                Text(
+                    "初始属性 ${GameConfig.baseStats(state.rebirths).toInt()} · 经验获取 +${((GameConfig.expMultiplier(state.rebirths) - 1f) * 100).roundToInt()}%",
+                    fontSize = 12.sp,
+                    color = Color(0xFF6B6475),
+                )
+
+                Text("形态图鉴（${state.species.label}）", fontSize = 13.sp, fontWeight = FontWeight.Black, color = Color(0xFF2D2A32))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Stage.entries.forEach { st ->
+                        val unlocked = state.maxStage.ordinal >= st.ordinal
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(if (unlocked) palette.primary.copy(alpha = 0.12f) else Color(0xFFF3F0F6))
+                                .padding(vertical = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Text(if (unlocked) "✅" else "🔒", fontSize = 15.sp)
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                st.label,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (unlocked) palette.primary else Color(0xFFA9A3B3),
+                                maxLines = 1,
+                            )
+                            Text(
+                                if (st == Stage.EGG) "初始" else "Lv.${st.minLevel}",
+                                fontSize = 9.sp,
+                                color = Color(0xFF9A93A8),
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(46.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(palette.primary)
+                    .clickable(onClick = onDismiss),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("关闭", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Black)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ArchiveRow(label: String, value: String) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, fontSize = 12.sp, color = Color(0xFF8A8395))
+        Spacer(Modifier.weight(1f))
+        Text(value, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2D2A32))
+    }
+}
+
+private fun ageText(createdAt: Long): String {
+    val ms = (System.currentTimeMillis() - createdAt).coerceAtLeast(0L)
+    val hours = ms / 3600_000L
+    return when {
+        hours < 1 -> "不到 1 小时"
+        hours < 24 -> "$hours 小时"
+        else -> "${hours / 24} 天 ${hours % 24} 小时"
     }
 }
 

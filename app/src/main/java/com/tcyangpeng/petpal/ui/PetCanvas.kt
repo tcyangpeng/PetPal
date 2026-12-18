@@ -14,6 +14,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
@@ -47,6 +48,7 @@ fun PetStageView(
     state: PetState,
     modifier: Modifier = Modifier,
     onTap: () -> Unit = {},
+    reaction: Int = 0,
 ) {
     val transition = rememberInfiniteTransition(label = "petAnim")
     val bob by transition.animateFloat(
@@ -84,6 +86,14 @@ fun PetStageView(
 
     val bounce = androidx.compose.runtime.remember { Animatable(1f) }
     val scope = rememberCoroutineScope()
+
+    // 每次成功互动时弹跳一下作为反馈
+    LaunchedEffect(reaction) {
+        if (reaction > 0) {
+            bounce.animateTo(1.06f, tween(80))
+            bounce.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium))
+        }
+    }
 
     Canvas(
         modifier = modifier

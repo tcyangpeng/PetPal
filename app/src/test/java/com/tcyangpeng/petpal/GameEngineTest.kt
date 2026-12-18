@@ -269,4 +269,43 @@ class GameEngineTest {
         assertEquals(100f, hatched.health, 0.001f)
         assertNotNull(hatched.lastTickAt)
     }
+
+    @Test
+    fun archive_tracksMaxLevelAndStage() {
+        // 孵化后图鉴解锁幼年期
+        val egg = GameEngine.newGame(Species.DRAGON, "小龙", now).copy(incubation = 96f)
+        val hatched = GameEngine.warmEgg(egg, now)
+        assertEquals(1, hatched.maxLevel)
+        assertEquals(Stage.BABY, hatched.maxStage)
+
+        // 升级到少年期（4 级）后，最高等级与最高阶段同步更新
+        val near = hatched.copy(level = 3, exp = 45)
+        val res = GameEngine.feed(near, GameConfig.foods(Species.DRAGON).first(), now)
+        assertTrue(res.ok)
+        assertEquals(4, res.state.maxLevel)
+        assertEquals(Stage.TEEN, res.state.maxStage)
+
+        // 轮回后档案保留，不随重生清零
+        val dead = res.state.copy(alive = false, health = 0f, satiety = 0f)
+        val reborn = GameEngine.rebirth(dead, now + 1000L)
+        assertEquals(Stage.EGG, reborn.stage)
+        assertEquals(1, reborn.level)
+        assertEquals(4, reborn.maxLevel)
+        assertEquals(Stage.TEEN, reborn.maxStage)
+    }
+
+    @Test
+    fun archive_doesNotRegressAfterRebirthAndRehatch() {
+        val dead = adultState(alive = false, health = 0f, satiety = 0f, level = 9, rebirths = 1)
+            .copy(maxLevel = 9, maxStage = Stage.ADULT)
+        val reborn = GameEngine.rebirth(dead, now + 1000L)
+        // 轮回后档案保留
+        assertEquals(Stage.ADULT, reborn.maxStage)
+        assertEquals(9, reborn.maxLevel)
+        val egg = reborn.copy(incubation = 96f)
+        val hatched = GameEngine.warmEgg(egg, now + 2000L)
+        // 重新孵化不应把最高阶段回退成幼年期
+        assertEquals(Stage.ADULT, hatched.maxStage)
+        assertEquals(9, hatched.maxLevel)
+    }
 }

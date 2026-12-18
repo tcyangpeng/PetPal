@@ -21,7 +21,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
-enum class EventKind { FLOAT, WARN, HATCH }
+enum class EventKind { FLOAT, WARN, HATCH, BURST }
 
 data class UiEvent(val text: String, val kind: EventKind)
 
@@ -34,6 +34,10 @@ class PetViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _events = MutableSharedFlow<UiEvent>(extraBufferCapacity = 64)
     val events: SharedFlow<UiEvent> = _events.asSharedFlow()
+
+    /** 每次成功互动 / 破壳 / 轮回时递增，用于触发宠物弹跳反馈 */
+    private val _reaction = MutableStateFlow(0)
+    val reaction: StateFlow<Int> = _reaction.asStateFlow()
 
     /** 各动作剩余冷却秒数（仅存在于内存，用于按钮禁用与倒计时显示） */
     private val _cooldowns = MutableStateFlow<Map<String, Int>>(emptyMap())
@@ -68,6 +72,7 @@ class PetViewModel(app: Application) : AndroidViewModel(app) {
                 val hatched = cur.stage == Stage.EGG && next.stage != Stage.EGG
                 _state.value = next
                 if (hatched) {
+                    _reaction.value = _reaction.value + 1
                     _events.tryEmit(UiEvent("", EventKind.HATCH))
                 }
                 tickCount++
@@ -92,9 +97,11 @@ class PetViewModel(app: Application) : AndroidViewModel(app) {
         val next = GameEngine.warmEgg(cur, now)
         _state.value = next
         repo.save(next)
+        _reaction.value = _reaction.value + 1
         if (cur.stage == Stage.EGG && next.stage != Stage.EGG) {
             _events.tryEmit(UiEvent("", EventKind.HATCH))
         } else {
+            _events.tryEmit(UiEvent("🔥", EventKind.BURST))
             _events.tryEmit(UiEvent("🔥 孵化 +${GameConfig.WARM_GAIN.toInt()}%", EventKind.FLOAT))
         }
         updateCooldowns(now)
@@ -102,7 +109,7 @@ class PetViewModel(app: Application) : AndroidViewModel(app) {
 
     fun feed(food: Food) {
         val cur = _state.value ?: return
-        handleResult(GameEngine.feed(cur, food, System.currentTimeMillis()), null)
+        handleResult(GameEngine.feed(cur, food, System.currentTimeMillis()), ACTION_FEED)
     }
 
     fun play() = runAction(CD_PLAY) { s, now -> GameEngine.play(s, now) }
@@ -127,6 +134,8 @@ class PetViewModel(app: Application) : AndroidViewModel(app) {
         val next = GameEngine.rebirth(cur, System.currentTimeMillis())
         _state.value = next
         repo.save(next)
+        _reaction.value = _reaction.value + 1
+        _events.tryEmit(UiEvent("✨", EventKind.BURST))
         _events.tryEmit(UiEvent("✨ 轮回 ×${next.rebirths}", EventKind.FLOAT))
     }
 
@@ -148,6 +157,8 @@ class PetViewModel(app: Application) : AndroidViewModel(app) {
         if (actionKey != null) lastUsed[actionKey] = now
         _state.value = res.state
         repo.save(res.state)
+        _reaction.value = _reaction.value + 1
+        emitBurst(actionKey)
         emitFloats(res)
         if (res.leveledUp) {
             if (res.newStage != null) {
@@ -157,6 +168,19 @@ class PetViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         updateCooldowns(now)
+    }
+
+    /** 动作对应的粒子特效表情 */
+    private fun emitBurst(actionKey: String?) {
+        val emojis: List<String> = when (actionKey) {
+            ACTION_FEED -> listOf("🍖", "❤️", "✨")
+            CD_PLAY -> listOf("🎾", "😄", "✨")
+            CD_BATH -> listOf("🫧", "💧", "✨")
+            CD_PET -> listOf("❤️", "💕")
+            CD_EXPLORE -> listOf("🪙", "🧭", "✨")
+            else -> emptyList()
+        }
+        for (e in emojis) _events.tryEmit(UiEvent(e, EventKind.BURST))
     }
 
     private fun emitFloats(res: ActionResult) {
@@ -190,6 +214,7 @@ class PetViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     companion object {
+        const val ACTION_FEED = "feed"
         const val CD_PET = "pet"
         const val CD_PLAY = "play"
         const val CD_BATH = "bath"

@@ -41,27 +41,35 @@ class PetRepository(context: Context) {
         put("createdAt", s.createdAt)
         put("totalFeeds", s.totalFeeds)
         put("totalDeaths", s.totalDeaths)
+        put("maxLevel", s.maxLevel)
+        put("maxStage", s.maxStage.name)
     }
 
-    private fun parse(o: JSONObject): PetState = PetState(
-        species = Species.fromName(o.optString("species", Species.DRAGON.name)),
-        name = o.optString("name", "小龙"),
-        stage = runCatching { Stage.valueOf(o.optString("stage", Stage.EGG.name)) }.getOrDefault(Stage.EGG),
-        level = o.optInt("level", 1).coerceAtLeast(1),
-        exp = o.optInt("exp", 0).coerceAtLeast(0),
-        satiety = o.optDouble("satiety", 80.0).toFloat(),
-        mood = o.optDouble("mood", 80.0).toFloat(),
-        cleanliness = o.optDouble("cleanliness", 80.0).toFloat(),
-        health = o.optDouble("health", 100.0).toFloat(),
-        incubation = o.optDouble("incubation", 0.0).toFloat(),
-        coins = o.optInt("coins", 60),
-        rebirths = o.optInt("rebirths", 0),
-        alive = o.optBoolean("alive", true),
-        lastTickAt = o.optLong("lastTickAt", System.currentTimeMillis()),
-        createdAt = o.optLong("createdAt", System.currentTimeMillis()),
-        totalFeeds = o.optInt("totalFeeds", 0),
-        totalDeaths = o.optInt("totalDeaths", 0),
-    )
+    private fun parse(o: JSONObject): PetState {
+        val stage = runCatching { Stage.valueOf(o.optString("stage", Stage.EGG.name)) }.getOrDefault(Stage.EGG)
+        val level = o.optInt("level", 1).coerceAtLeast(1)
+        return PetState(
+            species = Species.fromName(o.optString("species", Species.DRAGON.name)),
+            name = o.optString("name", "小龙"),
+            stage = stage,
+            level = level,
+            exp = o.optInt("exp", 0).coerceAtLeast(0),
+            satiety = o.optDouble("satiety", 80.0).toFloat(),
+            mood = o.optDouble("mood", 80.0).toFloat(),
+            cleanliness = o.optDouble("cleanliness", 80.0).toFloat(),
+            health = o.optDouble("health", 100.0).toFloat(),
+            incubation = o.optDouble("incubation", 0.0).toFloat(),
+            coins = o.optInt("coins", 60),
+            rebirths = o.optInt("rebirths", 0),
+            alive = o.optBoolean("alive", true),
+            lastTickAt = o.optLong("lastTickAt", System.currentTimeMillis()),
+            createdAt = o.optLong("createdAt", System.currentTimeMillis()),
+            totalFeeds = o.optInt("totalFeeds", 0),
+            totalDeaths = o.optInt("totalDeaths", 0),
+            maxLevel = o.optInt("maxLevel", level).coerceAtLeast(1),
+            maxStage = runCatching { Stage.valueOf(o.optString("maxStage", stage.name)) }.getOrDefault(stage),
+        )
+    }
 
     companion object {
         private const val KEY_PET = "pet"
